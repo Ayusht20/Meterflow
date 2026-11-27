@@ -1,14 +1,13 @@
 from fastapi import FastAPI, Form, HTTPException,Depends
 from datetime import datetime
-import secrets
 import requests
 from fastapi import Request
-from fastapi import Header
 import dotenv
 import os
 from db.database import get_db,db_pool
 from utils.auth import verify_token,create_token,hash_password,verify_password
 from utils.razorpay import client, RAZORPAY_KEY_ID
+from utils.helpers import generate_api_key
 
 app = FastAPI()
 
@@ -190,9 +189,6 @@ def get_apis():
 
     return {"apis": data}
 
-
-def generate_api_key():
-    return secrets.token_hex(16)
 
 @app.post("/generate-key")
 def generate_key(api_id: int = Form(...), user=Depends(verify_token)):
