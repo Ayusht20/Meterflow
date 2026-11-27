@@ -1,16 +1,14 @@
 from fastapi import FastAPI, Form, HTTPException,Depends
-from jose import jwt, JWTError
-from datetime import datetime, timedelta
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from datetime import datetime
 import secrets
 import requests
 from fastapi import Request
 from fastapi import Header
-import hashlib
 import razorpay
 import dotenv
 import os
 from db.database import get_db,db_pool
+from utils.auth import verify_token,create_token,hash_password,verify_password
 
 app = FastAPI()
 
@@ -33,36 +31,6 @@ RAZORPAY_KEY_SECRET = os.getenv("secret_key")
 
 client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
 
-SECRET_KEY = os.getenv("jwt_secret_key")
-ALGORITHM = "HS256"
-
-security = HTTPBearer()
-
-
-from passlib.context import CryptContext
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-def hash_password(password: str):
-    return pwd_context.hash(password)
-
-def verify_password(plain_password, hashed_password):
-    return pwd_context.verify(plain_password, hashed_password)
-
-
-def create_token(data: dict):
-    to_encode = data.copy()
-    to_encode.update({
-        "exp": datetime.utcnow() + timedelta(hours=24)
-    })
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    try:
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload
-    except JWTError:
-        raise HTTPException(status_code=403, detail="Invalid token")
 
 @app.post("/signup")
 def signup(email: str = Form(...), password: str = Form(...)):
@@ -374,6 +342,7 @@ def gateway(
     finally:
             cursor.close()
             db_pool.putconn(conn)
+
 @app.get("/my-usage")
 def get_usage(user=Depends(verify_token)):
     conn = get_db()
@@ -397,6 +366,7 @@ def get_usage(user=Depends(verify_token)):
     cursor.close()
     db_pool.putconn(conn)
     return {"usage": data}
+
 @app.post("/create-order")
 def create_order(amount: float = Form(...), api_key: str = Form(...),user=Depends(verify_token)):
     try:
@@ -446,6 +416,7 @@ def create_order(amount: float = Form(...), api_key: str = Form(...),user=Depend
     finally:
         cursor.close()
         db_pool.putconn(conn)
+
 @app.post("/verify-payment")
 def verify_payment(
     razorpay_order_id: str = Form(...),
@@ -596,8 +567,8 @@ def verify_payment(
     finally:
         cursor.close()
         db_pool.putconn(conn)
-from fastapi import Depends
-from datetime import datetime, timedelta
+
+
 @app.get("/analytics")
 def analytics(user=Depends(verify_token)):
 
