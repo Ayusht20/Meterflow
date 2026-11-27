@@ -10,7 +10,7 @@ import hashlib
 import razorpay
 import dotenv
 import os
-import psycopg2
+from db.database import get_db,db_pool
 
 app = FastAPI()
 
@@ -29,20 +29,7 @@ app.add_middleware(
 RAZORPAY_KEY_ID = os.getenv("api_key")
 RAZORPAY_KEY_SECRET = os.getenv("secret_key")
 
-from psycopg2.pool import SimpleConnectionPool
 
-db_pool = SimpleConnectionPool(
-    minconn=1,
-    maxconn=12,   
-    dsn=os.getenv("DATABASE_URL")
-)
-
-def get_db():
-    try:
-        return db_pool.getconn()
-    except Exception as e:
-        print("DB ERROR:", e)
-        raise HTTPException(status_code=500, detail="DB connection failed")
 
 client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
 
@@ -61,10 +48,6 @@ def hash_password(password: str):
 
 def verify_password(plain_password, hashed_password):
     return pwd_context.verify(plain_password, hashed_password)
-
-
-
-
 
 
 def create_token(data: dict):
