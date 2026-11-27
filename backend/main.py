@@ -4,11 +4,11 @@ import secrets
 import requests
 from fastapi import Request
 from fastapi import Header
-import razorpay
 import dotenv
 import os
 from db.database import get_db,db_pool
 from utils.auth import verify_token,create_token,hash_password,verify_password
+from utils.razorpay import client, RAZORPAY_KEY_ID
 
 app = FastAPI()
 
@@ -23,14 +23,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-RAZORPAY_KEY_ID = os.getenv("api_key")
-RAZORPAY_KEY_SECRET = os.getenv("secret_key")
-
-
-
-client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
-
 
 @app.post("/signup")
 def signup(email: str = Form(...), password: str = Form(...)):
