@@ -1,6 +1,5 @@
-from fastapi import APIRouter
-from backend.utils.auth import create_token,hash_password,verify_password
-from backend.db.database import get_db,db_pool
+from utils.auth import create_token,hash_password,verify_password
+from db.database import get_db,db_pool
 from fastapi import APIRouter, Form, HTTPException
 
 user_routes=APIRouter()

@@ -4,7 +4,9 @@ from fastapi import Depends ,HTTPException
 from fastapi.security import HTTPAuthorizationCredentials,HTTPBearer
 import os
 from passlib.context import CryptContext
+import dotenv
 
+dotenv.load_dotenv()
 
 security = HTTPBearer()
 

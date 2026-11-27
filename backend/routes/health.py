@@ -1,4 +1,4 @@
-from backend.db.database import get_db,db_pool
+from db.database import get_db,db_pool
 from fastapi import APIRouter, Form, HTTPException
 from datetime import datetime
 

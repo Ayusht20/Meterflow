@@ -1,12 +1,15 @@
 from psycopg2.pool import SimpleConnectionPool
 import os
 from fastapi import HTTPException
+import dotenv
+
+dotenv.load_dotenv()
+
 db_pool = SimpleConnectionPool(
     minconn=1,
     maxconn=12,   
     dsn=os.getenv("DATABASE_URL")
 )
-
 
 def get_db():
     try:
