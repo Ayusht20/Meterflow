@@ -21,29 +21,13 @@ def login(email: str = Form(...), password: str = Form(...)):
 
         if not stored_password:
             raise HTTPException(status_code=500, detail="Corrupted user data")
-
-
-        if stored_password.startswith("$2"):
-            try:
-                if not verify_password(password, stored_password):
-                    raise HTTPException(status_code=401, detail="Wrong password")
-            except Exception as e:
-                print("BCRYPT ERROR:", e)
-                raise HTTPException(status_code=500, detail="Password verification failed")
-
-        else:
-            if password != stored_password:
+        try:
+            if not verify_password(password, stored_password):
                 raise HTTPException(status_code=401, detail="Wrong password")
-
-
-            new_hashed = hash_password(password)
-
-            cursor.execute(
-                "UPDATE users SET password=%s WHERE email=%s",
-                (new_hashed, email)
-            )
-            conn.commit()
-
+        except Exception as e:
+            print("BCRYPT ERROR:", e)
+            raise HTTPException(status_code=500, detail="Password verification failed")
+        
         token = create_token({"sub": email})
         return {"access_token": token}
 
@@ -66,7 +50,8 @@ def signup(email: str = Form(...), password: str = Form(...)):
     cursor = conn.cursor()
 
     cursor.execute("SELECT * FROM users WHERE email=%s", (email,))
-    if cursor.fetchone():
+    is_existing=cursor.fetchone()
+    if is_existing:
         raise HTTPException(status_code=400, detail="User already exists")
     hashed = hash_password(password)
     cursor.execute(
