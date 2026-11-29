@@ -226,4 +226,4 @@ Although currently using sandbox payments and demo APIs, the platform is **archi
 
 # ⭐ Show Support
 
-If you like this project, give it a ⭐ on GitHub!
+If you like this project, give it a ⭐ on GitHub!!
