@@ -22,11 +22,8 @@ def my_dashboard(user=Depends(verify_token)):
     result = []
 
     for key, api_id in keys:
-
-    
         cursor.execute("SELECT name FROM apis WHERE id=%s", (api_id,))
         api_name = cursor.fetchone()[0]
-
 
         cursor.execute(
             "SELECT total_requests FROM usage_summary WHERE api_id=%s AND api_key=%s",
