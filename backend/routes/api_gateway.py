@@ -238,10 +238,8 @@ def analytics(user=Depends(verify_token)):
 
     email = user["sub"]
 
-
     cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
     user_id = cursor.fetchone()[0]
-
 
     cursor.execute("SELECT api_key FROM api_keys WHERE user_id=%s", (user_id,))
     keys = [k[0] for k in cursor.fetchall()]
