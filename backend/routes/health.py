@@ -8,7 +8,6 @@ route_health=APIRouter()
 def root():
     return {"message": "API is running 🚀"}
 
-
 @route_health.get("/health")
 def health_check():
     try:
