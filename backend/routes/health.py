@@ -19,10 +19,6 @@ def health_check():
         cursor.execute("SELECT 1;")
         cursor.fetchone()
         
-        # 3. Clean up immediately and return connection to pool
-        cursor.close()
-        db_pool.putconn(conn)
-        
         return {
             "status": "healthy",
             "database": "connected",
@@ -34,3 +30,7 @@ def health_check():
             status_code=500, 
             detail={"status": "unhealthy", "database": "disconnected", "error": str(e)}
         )
+    finally:
+        # 3. Clean up immediately and return connection to pool
+        cursor.close()
+        db_pool.putconn(conn)

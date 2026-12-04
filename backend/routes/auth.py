@@ -45,22 +45,23 @@ def login(email: str = Form(...), password: str = Form(...)):
 
 @user_routes.post("/signup")
 def signup(email: str = Form(...), password: str = Form(...)):
-
     conn = get_db()
     cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT * FROM users WHERE email=%s", (email,))
+        is_existing=cursor.fetchone()
+        if is_existing:
+            raise HTTPException(status_code=400, detail="User already exists")
+        hashed = hash_password(password)
+        cursor.execute(
+            "INSERT INTO users (email, password) VALUES (%s, %s)",
+            (email, hashed)
+        )
+        conn.commit()
 
-    cursor.execute("SELECT * FROM users WHERE email=%s", (email,))
-    is_existing=cursor.fetchone()
-    if is_existing:
-        raise HTTPException(status_code=400, detail="User already exists")
-    hashed = hash_password(password)
-    cursor.execute(
-        "INSERT INTO users (email, password) VALUES (%s, %s)",
-        (email, hashed)
-    )
-    conn.commit()
-
-    cursor.close()
-    db_pool.putconn(conn)
-
-    return {"message": "Signup successful"}
+        return {"message": "Signup successful"}
+    except HTTPException as e:
+        raise e
+    finally:
+        cursor.close()
+        db_pool.putconn(conn)
