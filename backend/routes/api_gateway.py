@@ -209,59 +209,62 @@ def gateway(
 def get_usage(user=Depends(verify_token)):
     conn = get_db()
     cursor = conn.cursor()
+    try:
+        email = user["sub"]
 
-    email = user["sub"]
+        cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
+        user_id = cursor.fetchone()[0]
 
-    cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
-    user_id = cursor.fetchone()[0]
+        cursor.execute("""
+            SELECT apis.name, usage_summary.total_requests, api_keys.api_key
+            FROM usage_summary
+            JOIN api_keys ON usage_summary.api_key = api_keys.api_key
+            JOIN apis ON usage_summary.api_id = apis.id
+            WHERE api_keys.user_id = %s
+        """, (user_id,))
 
-    cursor.execute("""
-        SELECT apis.name, usage_summary.total_requests, api_keys.api_key
-        FROM usage_summary
-        JOIN api_keys ON usage_summary.api_key = api_keys.api_key
-        JOIN apis ON usage_summary.api_id = apis.id
-        WHERE api_keys.user_id = %s
-    """, (user_id,))
+        data = cursor.fetchall()
 
-    data = cursor.fetchall()
-
-    cursor.close()
-    db_pool.putconn(conn)
-    return {"usage": data}
-
+        return {"usage": data}
+    except HTTPException as e:
+        raise e
+    finally:
+        cursor.close()
+        db_pool.putconn(conn)
 
 @api_gateway.get("/analytics")
 def analytics(user=Depends(verify_token)):
 
     conn = get_db()
     cursor = conn.cursor()
+    try:
+        email = user["sub"]
 
-    email = user["sub"]
+        cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
+        user_id = cursor.fetchone()[0]
 
-    cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
-    user_id = cursor.fetchone()[0]
+        cursor.execute("SELECT api_key FROM api_keys WHERE user_id=%s", (user_id,))
+        keys = [k[0] for k in cursor.fetchall()]
 
-    cursor.execute("SELECT api_key FROM api_keys WHERE user_id=%s", (user_id,))
-    keys = [k[0] for k in cursor.fetchall()]
+        if not keys:
+            return {"data": []}
 
-    if not keys:
-        return {"data": []}
+        format_strings = ','.join(['%s'] * len(keys))
 
-    format_strings = ','.join(['%s'] * len(keys))
+        query = f"""
+            SELECT DATE(timestamp) as day, COUNT(*) as total
+            FROM usage_logs
+            WHERE api_key IN ({format_strings})
+            AND timestamp >= NOW() - INTERVAL '7 days'
+            GROUP BY day
+            ORDER BY day
+        """
+        cursor.execute(query, tuple(keys))
+        rows = cursor.fetchall()
 
-    query = f"""
-        SELECT DATE(timestamp) as day, COUNT(*) as total
-        FROM usage_logs
-        WHERE api_key IN ({format_strings})
-        AND timestamp >= NOW() - INTERVAL '7 days'
-        GROUP BY day
-        ORDER BY day
-    """
-
-    cursor.execute(query, tuple(keys))
-    rows = cursor.fetchall()
-
-    cursor.close()
-    db_pool.putconn(conn)
-
-    return {"data": rows}
+        return {"data": rows}
+    except HTTPException as e:
+        raise e
+    finally:
+        cursor.close()
+        db_pool.putconn(conn)
