@@ -212,22 +212,24 @@ def get_payments(user=Depends(verify_token)):
 
     conn = get_db()
     cursor = conn.cursor()
+    try:
+        email = user["sub"]
 
-    email = user["sub"]
+        cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
+        user_id = cursor.fetchone()[0]
 
-    cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
-    user_id = cursor.fetchone()[0]
-
-    cursor.execute("""
-        SELECT amount, credits, razorpay_payment_id, created_at
-        FROM payments
-        WHERE api_key IN (
-            SELECT api_key FROM api_keys WHERE user_id=%s
-        )
-        ORDER BY created_at DESC
-    """, (user_id,))
-    data = cursor.fetchall()
-    cursor.close() 
-    db_pool.putconn(conn)
-
-    return {"payments": data}
+        cursor.execute("""
+            SELECT amount, credits, razorpay_payment_id, created_at
+            FROM payments
+            WHERE api_key IN (
+                SELECT api_key FROM api_keys WHERE user_id=%s
+            )
+            ORDER BY created_at DESC
+        """, (user_id,))
+        data = cursor.fetchall()
+        return {"payments": data}
+    except HTTPException as e:
+        raise e
+    finally:
+        cursor.close()
+        db_pool.putconn(conn)
