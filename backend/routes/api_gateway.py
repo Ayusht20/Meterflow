@@ -11,57 +11,63 @@ def my_dashboard(user=Depends(verify_token)):
     conn = get_db()
     cursor = conn.cursor()
     email = user["sub"]
-
-    cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
-    user_id = cursor.fetchone()[0]
-
-
-    cursor.execute("SELECT api_key, api_id FROM api_keys WHERE user_id=%s", (user_id,))
-    keys = cursor.fetchall()
-
-    result = []
-
-    for key, api_id in keys:
-        cursor.execute("SELECT name FROM apis WHERE id=%s", (api_id,))
-        api_name = cursor.fetchone()[0]
-
-        cursor.execute(
-            "SELECT total_requests FROM usage_summary WHERE api_id=%s AND api_key=%s",
-            (api_id, key)
-        )
-        usage = cursor.fetchone()
-        usage = usage[0] if usage else 0
+    try:
+        cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
+        user_id = cursor.fetchone()[0]
 
 
-        cursor.execute(
-            "SELECT balance FROM wallet WHERE api_key=%s",
-            (key,)
-        )
-        wallet = cursor.fetchone()
-        balance = wallet[0] if wallet else 0
+        cursor.execute("SELECT api_key, api_id FROM api_keys WHERE user_id=%s", (user_id,))
+        keys = cursor.fetchall()
 
-        result.api_gatewayend({
-            "api_name": api_name,
-            "api_key": key,
-            "usage": usage,
-            "balance": balance
-        })
-    cursor.close()
-    db_pool.putconn(conn)
-    return {"data": result}
+        result = []
+
+        for key, api_id in keys:
+            cursor.execute("SELECT name FROM apis WHERE id=%s", (api_id,))
+            api_name = cursor.fetchone()[0]
+
+            cursor.execute(
+                "SELECT total_requests FROM usage_summary WHERE api_id=%s AND api_key=%s",
+                (api_id, key)
+            )
+            usage = cursor.fetchone()
+            usage = usage[0] if usage else 0
+
+
+            cursor.execute(
+                "SELECT balance FROM wallet WHERE api_key=%s",
+                (key,)
+            )
+            wallet = cursor.fetchone()
+            balance = wallet[0] if wallet else 0
+
+            result.api_gatewayend({
+                "api_name": api_name,
+                "api_key": key,
+                "usage": usage,
+                "balance": balance
+            })
+        return {"data": result}
+    except HTTPException as e:
+        raise e
+    finally:
+        cursor.close()
+        db_pool.putconn(conn)
 
 @api_gateway.get("/apis")
 def get_apis():
-    conn = get_db()
-    cursor = conn.cursor()
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
 
-    cursor.execute("SELECT id, name FROM apis")
-    data = cursor.fetchall()
+        cursor.execute("SELECT id, name FROM apis")
+        data = cursor.fetchall()
 
-    cursor.close()
-    db_pool.putconn(conn)
-
-    return {"apis": data}
+        return {"apis": data}
+    except HTTPException as e:
+        raise e
+    finally:
+        cursor.close()
+        db_pool.putconn(conn)
 
 
 @api_gateway.post("/generate-key")
@@ -69,35 +75,35 @@ def generate_key(api_id: int = Form(...), user=Depends(verify_token)):
 
     conn = get_db()
     cursor = conn.cursor()
+    try:
+        email = user["sub"]
 
-    email = user["sub"]
+        cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
+        user_id = cursor.fetchone()[0]
 
-    cursor.execute("SELECT id FROM users WHERE email=%s", (email,))
-    user_id = cursor.fetchone()[0]
+        cursor.execute(
+            "SELECT api_key FROM api_keys WHERE api_id=%s AND user_id=%s",
+            (api_id, user_id)
+        )
+        existing = cursor.fetchone()
 
-    cursor.execute(
-        "SELECT api_key FROM api_keys WHERE api_id=%s AND user_id=%s",
-        (api_id, user_id)
-    )
-    existing = cursor.fetchone()
+        if existing:
+            return {"api_key": existing[0]}
 
-    if existing:
-        return {"api_key": existing[0]}
+        key = generate_api_key()
 
-    key = generate_api_key()
+        cursor.execute(
+            "INSERT INTO api_keys (api_id, user_id, api_key) VALUES (%s, %s, %s)",
+            (api_id, user_id, key)
+        )
+        conn.commit() 
 
-    cursor.execute(
-        "INSERT INTO api_keys (api_id, user_id, api_key) VALUES (%s, %s, %s)",
-        (api_id, user_id, key)
-    )
-    conn.commit()
-
-    cursor.close()
-    db_pool.putconn(conn)    
-
-    return {"api_key": key}
-
-
+        return {"api_key": key}
+    except HTTPException as e:
+        raise e
+    finally:
+        cursor.close()
+        db_pool.putconn(conn)
 
 @api_gateway.get("/gateway/{slug}/{path:path}")
 def gateway(
