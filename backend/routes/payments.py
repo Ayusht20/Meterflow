@@ -25,8 +25,6 @@ def create_order(amount: float = Form(...), api_key: str = Form(...),user=Depend
             (api_key, user_id)
         )
         if not cursor.fetchone():
-            cursor.close()
-            db_pool.putconn(conn)
             raise HTTPException(
                 status_code=403, 
                 detail="Unauthorized: This API key does not belong to your account."
